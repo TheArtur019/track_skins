@@ -1923,25 +1923,24 @@
               уведомление в Telegram, когда скин подешевеет.
             </p>
 
-            <div class="auth__visual">
+            <div class="auth__visual${isLogin ? '' : ' auth__visual--register'}">
               ${showcaseCardHtml()}
-            </div>
-          </div>
-
-          <div class="auth__brand-bottom">
-            <div class="auth__metrics">
-              <div class="auth-metric">
-                <p class="auth-metric__value">3</p>
-                <p class="auth-metric__label">площадки в одном месте</p>
-              </div>
-              <div class="auth-metric">
-                <p class="auth-metric__value">24/7</p>
-                <p class="auth-metric__label">автоматический мониторинг</p>
-              </div>
-              <div class="auth-metric">
-                <p class="auth-metric__value">TG</p>
-                <p class="auth-metric__label">мгновенные уведомления</p>
-              </div>
+              ${isLogin ? `
+                <div class="auth__metrics">
+                  <div class="auth-metric">
+                    <p class="auth-metric__value">3</p>
+                    <p class="auth-metric__label">площадки в одном месте</p>
+                  </div>
+                  <div class="auth-metric">
+                    <p class="auth-metric__value">24/7</p>
+                    <p class="auth-metric__label">автоматический мониторинг</p>
+                  </div>
+                  <div class="auth-metric">
+                    <p class="auth-metric__value">TG</p>
+                    <p class="auth-metric__label">мгновенные уведомления</p>
+                  </div>
+                </div>
+              ` : ''}
             </div>
           </div>
         </aside>
@@ -2496,12 +2495,12 @@
     const showcasePrice = 36.9;
     const info = showcase
       ? {
-          status: 'ok',
-          best: { source: 'csfloat' },
-          bestPrice: showcasePrice,
-          delta: ((showcasePrice - target) / target) * 100,
-          hit: showcasePrice <= target,
-        }
+        status: 'ok',
+        best: { source: 'csfloat' },
+        bestPrice: showcasePrice,
+        delta: ((showcasePrice - target) / target) * 100,
+        hit: showcasePrice <= target,
+      }
       : getPriceState(item);
     const initials = skinInitials(item.item_name);
     const catalogItem = state.catalog.find(

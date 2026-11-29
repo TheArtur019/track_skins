@@ -65,9 +65,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth_router, prefix="/auth")
-app.include_router(items_router, prefix="/items")
-app.include_router(catalog_router, prefix="/catalog")
+app.include_router(auth_router, prefix="/auth", tags=['Аутентификация'])
+app.include_router(items_router, prefix="/items", tags=['Предметы'])
+app.include_router(catalog_router, prefix="/catalog", tags=['Каталог предметов'])
 
 
 # Собранный SPA без сборки: /app/ (index.html + styles.css + app.js).
