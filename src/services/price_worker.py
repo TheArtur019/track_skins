@@ -100,7 +100,13 @@ async def worker(bot: Bot, client: httpx.AsyncClient) -> None:
             button_url = quote(best_price.url, safe=":/?&=%")
             keyboard = InlineKeyboardMarkup(
                 inline_keyboard=[
-                    [InlineKeyboardButton(text="КУПИТЬ", url=button_url)]
+                    [InlineKeyboardButton(text="КУПИТЬ", url=button_url)],
+                    [
+                        InlineKeyboardButton(
+                            text="Перестать отслеживать",
+                            callback_data=f"stop_tracking:{item_id}",
+                        )
+                    ],
                 ]
             )
             await bot.send_message(

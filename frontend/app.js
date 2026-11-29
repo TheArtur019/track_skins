@@ -25,6 +25,7 @@
   };
 
   const PRICE_TTL = 90 * 1000;
+  const ITEMS_REFRESH_INTERVAL = 30 * 1000;
   const TELEGRAM_LINK_TTL = 5 * 60 * 1000;
   const CATALOG_TTL = 24 * 60 * 60 * 1000;
 
@@ -515,6 +516,7 @@
   let telegramLink = { value: '', at: 0 };
   let catalogSuggestions = [];
   let activeCatalogOption = -1;
+  let dashboardRefreshTimer = null;
 
   function findItem(id) {
     return state.items.find((item) => Number(item.item_id) === Number(id)) || null;
@@ -2353,7 +2355,7 @@
     refreshShowcaseCard();
   }
 
-  async function loadItems({ silent = false } = {}) {
+  async function loadItems({ silent = false, quiet = false } = {}) {
     if (!silent) {
       state.itemsStatus = 'loading';
       state.itemsError = '';
@@ -2362,6 +2364,8 @@
 
     try {
       const items = await api.items();
+      const previousItems = JSON.stringify(state.items);
+      const previousStatus = state.itemsStatus;
       state.items = Array.isArray(items) ? items : [];
       state.itemsStatus = 'ok';
       state.itemsError = '';
@@ -2371,17 +2375,46 @@
         if (!existingIds.has(Number(key))) state.prices.delete(key);
       }
 
-      refreshDashboard();
+      let pricesChanged = false;
+      state.items.forEach((item) => {
+        const checkedAt = parseServerDate(item.prices_checked_at)?.getTime();
+        const latestPrices = Array.isArray(item.latest_prices) ? item.latest_prices : [];
+        const itemId = Number(item.item_id);
+        const cached = state.prices.get(itemId);
+        if (latestPrices.length && Number.isFinite(checkedAt) && (!cached || checkedAt > cached.at)) {
+          state.prices.set(itemId, {
+            status: 'ok',
+            prices: latestPrices,
+            error: '',
+            at: checkedAt,
+          });
+          pricesChanged = true;
+        }
+      });
+
+      if (!silent || previousStatus !== 'ok' || previousItems !== JSON.stringify(state.items) || pricesChanged) {
+        refreshDashboard();
+      }
     } catch (error) {
       if (error.status === 401) return;
       if (silent && state.items.length) {
-        toast('Не удалось обновить список', error.message, 'error');
+        if (!quiet) toast('Не удалось обновить список', error.message, 'error');
         return;
       }
+      if (silent && quiet) return;
       state.itemsStatus = 'error';
       state.itemsError = error.message;
       refreshDashboard();
     }
+  }
+
+  function startDashboardPriceSync() {
+    if (dashboardRefreshTimer !== null) window.clearInterval(dashboardRefreshTimer);
+    dashboardRefreshTimer = window.setInterval(() => {
+      if (state.view === 'dashboard' && document.visibilityState === 'visible') {
+        void loadItems({ silent: true, quiet: true });
+      }
+    }, ITEMS_REFRESH_INTERVAL);
   }
 
   async function enterDashboard() {
@@ -2396,6 +2429,7 @@
     state.sort = 'recent';
     renderShell();
     await loadItems();
+    startDashboardPriceSync();
   }
 
   // Рендер сетки и статистики
@@ -3104,6 +3138,12 @@
   window.addEventListener('resize', () => {
     if (window.innerWidth >= 1024 && document.body.classList.contains('drawer-open')) {
       closeDrawer();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.view === 'dashboard') {
+      void loadItems({ silent: true, quiet: true });
     }
   });
 

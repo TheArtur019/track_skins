@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timedelta, timezone
 from src.database.connection import get_db
 from src.api.dependencies import get_current_user, get_http_client
-from src.database.models import User, Item, UserItem, UserItemMarket
+from src.database.models import User, Item, PriceHistory, UserItem, UserItemMarket
 from src.schemas.items import (
     ItemMarketsUpdate,
     ItemTrackCreate,
@@ -12,7 +12,7 @@ from src.schemas.items import (
     MarketPriceResponse,
     UserItemResponse,
 )
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, func
 from sqlalchemy.orm import selectinload
 import httpx
 from src.services.prices import get_prices as price_service
@@ -84,6 +84,45 @@ async def get_user_items(current_user: User = Depends(get_current_user), session
     markets_by_item: dict[int, list[str]] = {}
     for market in market_result.scalars().all():
         markets_by_item.setdefault(market.item_id, []).append(market.source)
+
+    item_names = {ui.item_id: ui.item.item_name for ui in items}
+    latest_prices_by_item: dict[int, list[MarketPriceResponse]] = {}
+    prices_checked_at: dict[int, datetime] = {}
+    item_ids = list(item_names)
+    if item_ids:
+        ranked_prices = (
+            select(
+                PriceHistory.item_id.label("item_id"),
+                PriceHistory.source.label("source"),
+                PriceHistory.price.label("price"),
+                PriceHistory.item_url.label("item_url"),
+                PriceHistory.recorded_at.label("recorded_at"),
+                func.row_number()
+                .over(
+                    partition_by=(PriceHistory.item_id, PriceHistory.source),
+                    order_by=(PriceHistory.recorded_at.desc(), PriceHistory.id.desc()),
+                )
+                .label("rank"),
+            )
+            .where(PriceHistory.item_id.in_(item_ids))
+            .subquery()
+        )
+        history_result = await session.execute(
+            select(ranked_prices).where(ranked_prices.c.rank == 1)
+        )
+        for price in history_result:
+            latest_prices_by_item.setdefault(price.item_id, []).append(
+                MarketPriceResponse(
+                    source=price.source,
+                    item_name=item_names[price.item_id],
+                    price=price.price,
+                    url=price.item_url,
+                )
+            )
+            checked_at = prices_checked_at.get(price.item_id)
+            if checked_at is None or price.recorded_at > checked_at:
+                prices_checked_at[price.item_id] = price.recorded_at
+
     return [
         UserItemResponse(
             item_id=ui.item.id,
@@ -92,6 +131,8 @@ async def get_user_items(current_user: User = Depends(get_current_user), session
             last_notified_price=ui.last_notified_price,
             created_at=ui.created_at,
             markets=markets_by_item.get(ui.item_id, []),
+            latest_prices=latest_prices_by_item.get(ui.item_id, []),
+            prices_checked_at=prices_checked_at.get(ui.item_id),
         ) for ui in items
     ]
 

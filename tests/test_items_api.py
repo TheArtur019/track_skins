@@ -1,9 +1,10 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
 
 import src.api.items as items_api
-from src.database.models import Item, UserItem, UserItemMarket
+from src.database.models import Item, PriceHistory, UserItem, UserItemMarket
 from src.parsers.base import MarketPrice
 from src.services.auth_service import create_access_token
 
@@ -186,6 +187,49 @@ class TestListItems:
         assert set(items) == {first.id, second.id}
         assert set(items[first.id]["markets"]) == {"steam", "csfloat"}
         assert set(items[second.id]["markets"]) == {"lis_skins"}
+
+    async def test_returns_latest_background_prices(
+        self, client, auth_headers, user, make_tracked_item, session_factory
+    ):
+        item = await make_tracked_item(user)
+        checked_at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        async with session_factory() as session:
+            session.add_all(
+                [
+                    PriceHistory(
+                        item_id=item.id,
+                        source="steam",
+                        price=Decimal("12.00"),
+                        item_url="https://steamcommunity.com/old",
+                        recorded_at=checked_at,
+                    ),
+                    PriceHistory(
+                        item_id=item.id,
+                        source="steam",
+                        price=Decimal("10.00"),
+                        item_url="https://steamcommunity.com/latest",
+                        recorded_at=checked_at + timedelta(minutes=2),
+                    ),
+                    PriceHistory(
+                        item_id=item.id,
+                        source="csfloat",
+                        price=Decimal("11.00"),
+                        item_url="https://csfloat.com/latest",
+                        recorded_at=checked_at + timedelta(minutes=1),
+                    ),
+                ]
+            )
+            await session.commit()
+
+        response = await client.get("/items", headers=auth_headers)
+
+        assert response.status_code == 200
+        result = response.json()[0]
+        prices = {price["source"]: price for price in result["latest_prices"]}
+        assert set(prices) == {"steam", "csfloat"}
+        assert prices["steam"]["price"] == "10.00"
+        assert prices["steam"]["url"] == "https://steamcommunity.com/latest"
+        assert result["prices_checked_at"] == "2026-01-01T00:02:00"
 
     async def test_returns_empty_list_without_tracked_items(self, client, auth_headers):
         response = await client.get("/items", headers=auth_headers)

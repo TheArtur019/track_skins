@@ -89,3 +89,24 @@ async def test_popular_catalog_returns_at_most_300_ranked_items(
     assert len(body) == 300
     assert body[0]["popularity_rank"] == 1
     assert body[-1]["popularity_rank"] == 300
+
+
+async def test_popular_catalog_is_empty_when_all_items_are_unranked(
+    client, session_factory
+):
+    async with session_factory() as session:
+        session.add(
+            CatalogItem(
+                market_hash_name="Unranked Item",
+                search_name="unranked item",
+                weapon="Weapon",
+                popularity_rank=None,
+            )
+        )
+        await session.commit()
+
+    response = await client.get("/catalog/popular")
+
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "public, max-age=86400"
+    assert response.json() == []

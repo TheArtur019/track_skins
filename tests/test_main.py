@@ -12,11 +12,19 @@ async def test_root_returns_ok(client):
     assert response.json() == {"status": "ok"}
 
 
+async def test_health_returns_ok(client):
+    response = await client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
 async def test_openapi_contains_project_routes(client):
     response = await client.get("/openapi.json")
 
     assert response.status_code == 200
     paths = response.json()["paths"]
+    assert "/health" in paths
     assert "/auth/register" in paths
     assert "/auth/login" in paths
     assert "/auth/me" in paths

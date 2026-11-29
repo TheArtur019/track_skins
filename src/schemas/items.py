@@ -20,6 +20,15 @@ class ItemTrackUpdate(BaseModel):
     target_price: Decimal = Field(gt=0, decimal_places=2)
 
 
+# 4. Ответ от площадки
+class MarketPriceResponse(BaseModel):
+    source: str
+    item_name: str
+    price: Decimal
+    url: str
+    currency: str = "USD"
+
+
 # 3. Карточка отслеживаемого предмета, которую видит пользователь
 class UserItemResponse(BaseModel):
     item_id: int
@@ -28,17 +37,10 @@ class UserItemResponse(BaseModel):
     last_notified_price: Decimal | None = None
     created_at: datetime
     markets: list[str]
+    latest_prices: list[MarketPriceResponse] = Field(default_factory=list)
+    prices_checked_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
-
-
-# 4. Ответ от площадки
-class MarketPriceResponse(BaseModel):
-    source: str
-    item_name: str
-    price: Decimal
-    url: str
-    currency: str = "USD"
 
 
 # 5. Запрос на изменение площадки

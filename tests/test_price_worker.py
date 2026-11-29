@@ -158,6 +158,9 @@ async def test_worker_notifies_saves_history_and_reschedules(
     assert button.url == (
         "https://csfloat.com/search?market_hash_name=AK-47%20Redline"
     )
+    stop_button = message.reply_markup.inline_keyboard[1][0]
+    assert stop_button.text == "Перестать отслеживать"
+    assert stop_button.callback_data == f"stop_tracking:{item_id}"
 
     history = await _history(session_factory, item_id)
     assert {(entry.source, Decimal(str(entry.price))) for entry in history} == {
