@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from src.api.auth import auth_router
+from src.api.catalog import catalog_router
 from src.api.items import items_router
 from src.logger import setup_logging
 from src.services.price_worker import worker_loop
@@ -66,6 +67,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/auth")
 app.include_router(items_router, prefix="/items")
+app.include_router(catalog_router, prefix="/catalog")
 
 
 # Собранный SPA без сборки: /app/ (index.html + styles.css + app.js).

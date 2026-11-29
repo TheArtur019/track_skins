@@ -2,12 +2,14 @@ from datetime import datetime
 from decimal import Decimal
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
     Numeric,
     String,
     func,
+    false,
     Integer,
     ForeignKeyConstraint,
 )
@@ -102,4 +104,45 @@ class UserItemMarket(Base):
             ["user_items.user_id", "user_items.item_id"],
             ondelete="CASCADE",
         ),
+    )
+
+
+class CatalogItem(Base):
+    """Справочник предметов Steam (каталог, а не отслеживаемые позиции)."""
+
+    __tablename__ = "catalog_items"
+
+    id: Mapped[int] = mapped_column(
+        BigInteger, primary_key=True, autoincrement=True)
+
+    # Точное market_hash_name из Steam — по нему работают парсеры цен.
+    market_hash_name: Mapped[str] = mapped_column(
+        String(255), unique=True, index=True, nullable=False)
+    # Нормализованное название для поиска (lower, без ™/★, с FT/MW/...).
+    search_name: Mapped[str] = mapped_column(String(320), nullable=False)
+
+    weapon: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    skin_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    exterior: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+    stattrak: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False)
+    souvenir: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False)
+
+    rarity: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    steam_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+
+    # Позиция в топе популярных предметов (1..N); NULL — не в топе.
+    popularity_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(),
+        onupdate=func.now(), nullable=False)
+
+    __table_args__ = (
+        Index("idx_catalog_items_popularity_rank", "popularity_rank"),
     )

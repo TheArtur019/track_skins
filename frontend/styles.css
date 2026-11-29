@@ -60,6 +60,8 @@
   --brand-glow: rgba(96, 96, 96, 0.22);
   --brand-contrast: #ffffff;
   --success: #476666;
+  --positive: #15803d;
+  --positive-soft: rgba(34, 197, 94, 0.14);
   --r-card: 16px;
   --r-control: 9px;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 40px -32px rgba(0, 0, 0, 0.25);
@@ -122,6 +124,8 @@
   --brand-glow: rgba(160, 160, 160, 0.28);
   --brand-contrast: #1a1a1a;
   --success: #7e9ca0;
+  --positive: #4ade80;
+  --positive-soft: rgba(34, 197, 94, 0.18);
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.025), 0 18px 44px -34px rgba(0, 0, 0, 0.9);
   --shadow-lift: 0 22px 60px -34px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(160, 160, 160, 0.06);
   --overlay: rgba(0, 0, 0, 0.66);
@@ -517,6 +521,90 @@ fieldset.field > legend {
   border-color: var(--brand);
   background: var(--input-bg-focus);
   box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.catalog-combobox {
+  position: relative;
+}
+
+.catalog-combobox__options {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 5px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--popover);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.4);
+}
+
+.catalog-combobox__options[hidden] {
+  display: none;
+}
+
+.catalog-combobox__option {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+
+.catalog-combobox__option:hover,
+.catalog-combobox__option.is-active {
+  background: var(--secondary);
+}
+
+.catalog-combobox__icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--card);
+  color: var(--muted-foreground);
+}
+
+.catalog-combobox__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.catalog-combobox__icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.catalog-combobox__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.catalog-combobox__empty {
+  padding: 13px 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: center;
 }
 
 textarea.input {
@@ -1833,7 +1921,7 @@ textarea.input {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 22px 0 24px;
 }
@@ -2123,10 +2211,10 @@ textarea.input {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 0;
   min-width: 0;
-  padding: 15px;
-  border: 1px solid var(--border);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--rarity-color, #77808c) 72%, var(--border));
   border-radius: var(--r-card);
   background: var(--card);
   box-shadow: var(--shadow-card);
@@ -2139,15 +2227,19 @@ textarea.input {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(420px 130px at 88% -30%, var(--brand-soft-strong), transparent 70%);
-  opacity: 0;
+  background: radial-gradient(
+    420px 190px at 50% 0,
+    color-mix(in srgb, var(--rarity-color, #77808c) 30%, transparent),
+    transparent 74%
+  );
+  opacity: 0.8;
   transition: opacity 0.25s ease;
   pointer-events: none;
 }
 
 .skin-card:hover {
   z-index: 1;
-  border-color: var(--brand-border);
+  border-color: var(--rarity-color, var(--brand-border));
   box-shadow: var(--shadow-lift);
   transform: translateY(-2px);
 }
@@ -2161,62 +2253,89 @@ textarea.input {
   z-index: 1;
 }
 
-.skin-card__head {
+.skin-card__visual {
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  min-width: 0;
-}
-
-.thumb {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  flex: none;
+  flex-direction: column;
+  min-height: 270px;
+  padding: 14px 15px 8px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: 11px;
-  background: linear-gradient(145deg, var(--tone-a, #5c5c5c), var(--tone-b, #2a2a2a));
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid color-mix(in srgb, var(--rarity-color, #77808c) 58%, var(--border));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rarity-color, #77808c) 32%, var(--card)) 0%,
+    color-mix(in srgb, var(--rarity-color, #77808c) 12%, var(--card)) 68%,
+    var(--card) 76%
+  );
 }
 
-.thumb::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(125deg, rgba(255, 255, 255, 0.24), transparent 48%),
-    repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.07) 0 1px, transparent 1px 7px);
-}
-
-.thumb span {
+.skin-card__identity {
   position: relative;
   z-index: 1;
 }
 
-.skin-card__meta {
-  flex: 1;
-  min-width: 0;
-  padding-top: 1px;
+.skin-card__category {
+  margin-bottom: 3px;
+  color: color-mix(in srgb, var(--rarity-color, #77808c) 78%, var(--foreground));
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
 }
 
 .skin-card__name {
   display: -webkit-box;
   overflow: hidden;
   color: var(--foreground);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
   line-height: 1.35;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.skin-card__art {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 194px;
+  margin-top: 5px;
+}
+
+.skin-card__image {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 194px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.38));
+}
+
+.skin-card__art-fallback {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 78px;
+  border: 1px solid color-mix(in srgb, var(--rarity-color, #77808c) 50%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--rarity-color, #77808c) 16%, var(--card));
+  color: var(--rarity-color, var(--foreground));
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.skin-card__art.has-image .skin-card__art-fallback {
+  display: none;
+}
+
+.skin-card__content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+  padding: 13px 15px 15px;
 }
 
 .skin-card__tags {
@@ -2224,7 +2343,11 @@ textarea.input {
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
-  margin-top: 5px;
+  margin-top: 6px;
+}
+
+.skin-card__tags:empty {
+  display: none;
 }
 
 .tag {
@@ -2374,8 +2497,8 @@ textarea.input {
 }
 
 .delta--good {
-  background: var(--brand-soft);
-  color: var(--brand);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 
 .delta--bad {
@@ -2822,13 +2945,14 @@ textarea.input {
   height: 28px;
   flex: none;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 7px;
+  border-radius: 50%;
   background: linear-gradient(145deg, var(--market-color, var(--brand)), color-mix(in srgb, var(--market-color, var(--brand)) 55%, #000));
   color: #fff;
   font-family: var(--font-display);
   font-size: 8.5px;
   font-weight: 800;
   letter-spacing: 0.01em;
+  object-fit: cover;
 }
 
 .market-option__label {
@@ -3636,10 +3760,6 @@ a.price-row:hover {
     padding: 13px;
   }
 
-  .stats .stat:nth-child(4) {
-    display: none;
-  }
-
   .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3849,18 +3969,15 @@ input[type='search']::-webkit-search-cancel-button {
     height: 34px;
   }
 
-  .stats .stat:nth-child(4) {
-    display: block;
-  }
 }
 
 /* Акцент карточки, у которой цена уже достигла цели */
 .skin-card.is-hit {
-  border-color: var(--brand-border);
+  border-color: color-mix(in srgb, var(--rarity-color, #77808c) 72%, var(--border));
 }
 
 .skin-card.is-hit::before {
-  opacity: 0.6;
+  opacity: 0.8;
 }
 
 @media (max-width: 760px) {

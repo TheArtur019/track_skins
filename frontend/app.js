@@ -13,18 +13,19 @@
   const STORAGE_KEYS = {
     token: 'trackskins.token',
     theme: 'trackskins.theme',
+    catalog: 'trackskins.catalog.v2',
   };
 
   const MARKETS = {
-    // Цвета — токены палитры: графит + приглушённый тил.
-    steam: { label: 'Steam', short: 'ST', color: 'var(--chart-3)', host: 'steamcommunity.com' },
-    csfloat: { label: 'CSFloat', short: 'CSF', color: 'var(--chart-2)', host: 'csfloat.com' },
-    lis_skins: { label: 'Lis-Skins', short: 'LS', color: 'var(--chart-1)', host: 'lis-skins.com' },
+    steam: { label: 'Steam', short: 'ST', logo: 'assets/steam.png', color: '#1b2838', host: 'steamcommunity.com' },
+    csfloat: { label: 'CSFloat', short: 'CSF', logo: 'assets/csfloat.png', color: '#7d828e', host: 'csfloat.com' },
+    lis_skins: { label: 'Lis-Skins', short: 'LS', logo: 'assets/lis-skins.png', color: '#ff6a00', host: 'lis-skins.com' },
   };
   const MARKET_ORDER = ['steam', 'csfloat', 'lis_skins'];
 
   const PRICE_TTL = 90 * 1000;
   const TELEGRAM_LINK_TTL = 5 * 60 * 1000;
+  const CATALOG_TTL = 24 * 60 * 60 * 1000;
 
   const POPULAR_SKINS = [
     { label: 'AK-47 | Redline (FT)', name: 'AK-47 | Redline (Field-Tested)' },
@@ -49,13 +50,35 @@
     'Battle-Scarred': 'BS',
   };
 
-  const THUMB_TONES = [
-    ['#606060', '#333333'],
-    ['#476666', '#2b3f3f'],
-    ['#909090', '#5c5c5c'],
-    ['#a8a8a8', '#6e6e6e'],
-    ['#7e9ca0', '#3f5254'],
-  ];
+  const RARITY_COLORS = {
+    'consumer grade': '#b0c3d9',
+    'industrial grade': '#5e98d9',
+    'mil-spec grade': '#4b69ff',
+    restricted: '#8847ff',
+    classified: '#d32ce6',
+    covert: '#eb4b4b',
+    contraband: '#e4ae39',
+    extraordinary: '#e4ae39',
+  };
+
+  const RARITY_LABELS = {
+    'consumer grade': 'Потребительский класс',
+    'industrial grade': 'Промышленное качество',
+    'mil-spec grade': 'Армейское качество',
+    restricted: 'Запрещённое',
+    classified: 'Засекреченное',
+    covert: 'Тайное',
+    contraband: 'Контрабанда',
+    extraordinary: 'Экстраординарное',
+  };
+
+  const WEAPON_CATEGORIES = {
+    'Винтовка': ['ak-47', 'aug', 'awp', 'famas', 'g3sg1', 'galil ar', 'm4a1-s', 'm4a4', 'scar-20', 'sg 553', 'ssg 08'],
+    'Пистолет': ['cz75-auto', 'desert eagle', 'dual berettas', 'five-seven', 'glock-18', 'p2000', 'p250', 'r8 revolver', 'tec-9', 'usp-s'],
+    'ПП': ['mac-10', 'mp5-sd', 'mp7', 'mp9', 'p90', 'pp-bizon', 'ump-45'],
+    'Дробовик': ['mag-7', 'nova', 'sawed-off', 'xm1014'],
+    'Пулемёт': ['m249', 'negev'],
+  };
 
   const STATUS_MESSAGES = {
     0: 'Не удалось подключиться к серверу. Проверьте, что API запущен.',
@@ -148,6 +171,20 @@
     return CONDITION_SHORT[condition] || condition;
   }
 
+  function weaponCategory(weapon) {
+    const name = String(weapon ?? '').trim().toLowerCase();
+    if (name.includes('glove')) return 'Перчатки';
+    if (/knife|bayonet|karambit|daggers|kukri|talon|ursus|stiletto|skeleton|falchion|navaja|bowie|nomad|survival|paracord/.test(name)) {
+      return 'Нож';
+    }
+
+    for (const [category, weapons] of Object.entries(WEAPON_CATEGORIES)) {
+      if (weapons.includes(name)) return category;
+    }
+
+    return String(weapon ?? '').trim() || 'Предмет';
+  }
+
   function skinInitials(name) {
     const first = String(name ?? '')
       .split('|')[0]
@@ -163,10 +200,68 @@
     return (primary.slice(0, 3) || '?').toUpperCase();
   }
 
-  function toneFor(name) {
-    let hash = 0;
-    for (const char of String(name ?? '')) hash = ((hash * 31) + char.charCodeAt(0)) >>> 0;
-    return THUMB_TONES[hash % THUMB_TONES.length];
+  function normalizeCatalogSearch(value) {
+    return String(value ?? '')
+      .toLowerCase()
+      .replace(/[™★]/g, '')
+      .replace(/\bft\b/g, 'field-tested')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function normalizeCatalogItems(items) {
+    return items
+      .filter((item) => item && typeof item === 'object' && typeof item.market_hash_name === 'string')
+      .map((item) => ({
+        ...item,
+        search_name: normalizeCatalogSearch(item.search_name || item.market_hash_name),
+      }));
+  }
+
+  function fallbackCatalog() {
+    return POPULAR_SKINS.map((skin, index) => {
+      const { base, condition } = splitSkinName(skin.name);
+      const [weapon, skinName] = base.split('|').map((part) => part.trim());
+      return {
+        id: index + 1,
+        market_hash_name: skin.name,
+        search_name: normalizeCatalogSearch(skin.name),
+        weapon: weapon || null,
+        skin_name: skinName || null,
+        exterior: condition || null,
+        stattrak: /^StatTrak™?\s/i.test(skin.name),
+        souvenir: /^Souvenir\s/i.test(skin.name),
+        image_url: null,
+        steam_url: null,
+        popularity_rank: index + 1,
+      };
+    });
+  }
+
+  function readCatalogCache() {
+    const stored = storageGet(STORAGE_KEYS.catalog)
+      || storageGet('trackskins.catalog');
+    if (!stored) return null;
+
+    try {
+      const cache = JSON.parse(stored);
+      if (!cache || !Array.isArray(cache.items)) return null;
+      const savedAt = Number(cache.savedAt);
+      const age = Date.now() - savedAt;
+      return {
+        items: normalizeCatalogItems(cache.items),
+        fresh: Number.isFinite(savedAt) && age >= 0 && age < CATALOG_TTL,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function writeCatalogCache(items) {
+    storageSet(STORAGE_KEYS.catalog, JSON.stringify({
+      savedAt: Date.now(),
+      items,
+    }));
   }
 
   function parsePriceInput(raw) {
@@ -175,6 +270,31 @@
     const value = Number(normalized);
     if (!Number.isFinite(value) || value <= 0 || value > 99999999.99) return null;
     return value.toFixed(2);
+  }
+
+  function sanitizePriceValue(raw) {
+    let result = '';
+    let decimalSeen = false;
+    for (const character of String(raw ?? '').replace(/,/g, '.')) {
+      if (character >= '0' && character <= '9') {
+        result += character;
+      } else if (character === '.' && !decimalSeen) {
+        result += character;
+        decimalSeen = true;
+      }
+    }
+    return result;
+  }
+
+  function sanitizePriceField(input) {
+    const original = input.value;
+    const caret = input.selectionStart ?? original.length;
+    const sanitized = sanitizePriceValue(original);
+    if (sanitized === original) return;
+
+    const sanitizedPrefix = sanitizePriceValue(original.slice(0, caret));
+    input.value = sanitized;
+    input.setSelectionRange(sanitizedPrefix.length, sanitizedPrefix.length);
   }
 
   function safeUrl(raw) {
@@ -363,6 +483,7 @@
       request('/auth/login', { method: 'POST', body: { username, password }, auth: false }),
     me: () => request('/auth/me'),
     telegramLink: () => request('/auth/telegram/link', { method: 'POST' }),
+    popularCatalog: () => request('/catalog/popular?schema=2', { auth: false }),
     items: () => request('/items'),
     track: (payload) => request('/items/track', { method: 'POST', body: payload }),
     deleteItem: (id) => request(`/items/${id}`, { method: 'DELETE' }),
@@ -382,6 +503,7 @@
     authMode: 'login',
     user: null,
     items: [],
+    catalog: fallbackCatalog(),
     itemsStatus: 'idle',
     itemsError: '',
     prices: new Map(),
@@ -396,6 +518,8 @@
   let sessionToastAt = 0;
   let modalReturnFocus = null;
   let telegramLink = { value: '', at: 0 };
+  let catalogSuggestions = [];
+  let activeCatalogOption = -1;
 
   function findItem(id) {
     return state.items.find((item) => Number(item.item_id) === Number(id)) || null;
@@ -436,8 +560,8 @@
   function marketPillsHtml(markets) {
     const sources = Array.isArray(markets)
       ? markets
-          .filter((source) => MARKETS[source])
-          .sort((a, b) => MARKET_ORDER.indexOf(a) - MARKET_ORDER.indexOf(b))
+        .filter((source) => MARKETS[source])
+        .sort((a, b) => MARKET_ORDER.indexOf(a) - MARKET_ORDER.indexOf(b))
       : [];
     if (!sources.length) return '<span class="tag">Площадки не выбраны</span>';
     return sources
@@ -452,6 +576,9 @@
 
   function marketLogoHtml(source) {
     const market = MARKETS[source] || { short: String(source || '?').slice(0, 2).toUpperCase(), color: 'var(--chart-2)' };
+    if (market.logo) {
+      return `<img class="market-option__logo" src="${escapeHtml(market.logo)}" alt="" aria-hidden="true">`;
+    }
     return `<span class="market-option__logo" style="--market-color:${market.color}" aria-hidden="true">${escapeHtml(market.short)}</span>`;
   }
 
@@ -834,6 +961,82 @@
     }).join('');
   }
 
+  function renderCatalogSuggestions(input, activeIndex = -1) {
+    const list = $('#catalog-suggestions');
+    if (!input || !list) return;
+
+    const query = normalizeCatalogSearch(input.value);
+    const queryTerms = query.split(/[\s|()]+/).filter(Boolean);
+    catalogSuggestions = state.catalog
+      .filter((item) => {
+        if (!query) return true;
+        const searchName = normalizeCatalogSearch(item.search_name);
+        if (searchName.includes(query)) return true;
+        const searchTerms = searchName.split(/[\s|()]+/).filter(Boolean);
+        return queryTerms.every((term) =>
+          searchTerms.some((searchTerm) => searchTerm.startsWith(term))
+        );
+      })
+      .slice(0, 12);
+    activeCatalogOption = Math.min(activeIndex, catalogSuggestions.length - 1);
+
+    if (!catalogSuggestions.length) {
+      list.innerHTML = '<div class="catalog-combobox__empty">Совпадений не найдено</div>';
+    } else {
+      list.innerHTML = catalogSuggestions.map((item, index) => {
+        const name = item.market_hash_name;
+        const { base, condition: nameCondition } = splitSkinName(name);
+        const condition = item.exterior || nameCondition;
+        const image = item.image_url
+          ? `<img src="${escapeHtml(item.image_url)}" alt="" loading="lazy">`
+          : icon('tag');
+        const conditionTag = condition
+          ? `<span class="tag tag--condition" title="${escapeHtml(condition)}">${escapeHtml(shortCondition(condition))}</span>`
+          : '';
+        const isActive = index === activeCatalogOption;
+        return `<button class="catalog-combobox__option${isActive ? ' is-active' : ''}"
+            type="button" role="option" id="catalog-option-${index}"
+            aria-selected="${isActive}" data-market-hash-name="${escapeHtml(name)}">
+          <span class="catalog-combobox__icon">${image}</span>
+          <span class="catalog-combobox__name" title="${escapeHtml(name)}">${escapeHtml(base)}</span>
+          ${conditionTag}
+        </button>`;
+      }).join('');
+    }
+
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    if (activeCatalogOption >= 0) {
+      input.setAttribute('aria-activedescendant', `catalog-option-${activeCatalogOption}`);
+      list.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function hideCatalogSuggestions(input) {
+    const list = $('#catalog-suggestions');
+    if (list) list.hidden = true;
+    input?.setAttribute('aria-expanded', 'false');
+    input?.removeAttribute('aria-activedescendant');
+    activeCatalogOption = -1;
+  }
+
+  function refreshCatalogSuggestions() {
+    const input = $('#add-item-name');
+    const list = $('#catalog-suggestions');
+    if (input instanceof HTMLInputElement && list && !list.hidden) {
+      renderCatalogSuggestions(input);
+    }
+  }
+
+  function selectCatalogSuggestion(name, input) {
+    input.value = name;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    hideCatalogSuggestions(input);
+    input.focus();
+  }
+
   function openAddItemModal(prefillName = '') {
     const quickChips = POPULAR_SKINS.slice(0, 3)
       .map((skin) => `<button type="button" class="suggest-chip" data-action="quick-fill"
@@ -841,19 +1044,21 @@
       .join('');
 
     openModal({
-      title: 'Новый скин под наблюдением',
+      title: 'Добавление нового скина',
       subtitle: 'Укажите точное название из Steam и цену, при которой прислать уведомление.',
       iconName: 'plus',
       body: `
         <form class="form" id="add-item-form" novalidate>
           <div class="field" data-field="item_name">
             <label for="add-item-name">Название скина</label>
-            <input class="input" id="add-item-name" name="item_name" type="text"
+            <div class="catalog-combobox">
+              <input class="input" id="add-item-name" name="item_name" type="text"
               placeholder="AK-47 | Redline (Field-Tested)" autocomplete="off" maxlength="255"
-              list="skin-name-options" data-autofocus>
-            <datalist id="skin-name-options">
-              ${POPULAR_SKINS.map((skin) => `<option value="${escapeHtml(skin.name)}"></option>`).join('')}
-            </datalist>
+              role="combobox" aria-autocomplete="list" aria-haspopup="listbox"
+              aria-expanded="false" aria-controls="catalog-suggestions" data-autofocus>
+              <div class="catalog-combobox__options" id="catalog-suggestions"
+                role="listbox" aria-label="Популярные скины" hidden></div>
+            </div>
             <p class="hint">Название должно совпадать со Steam, включая состояние: FN, MW, FT, WW или BS.</p>
             <p class="field__error"></p>
           </div>
@@ -891,13 +1096,63 @@
         if (!form) return;
 
         const nameInput = form.querySelector('[name="item_name"]');
+        const suggestionList = form.querySelector('#catalog-suggestions');
+        catalogSuggestions = [];
+        activeCatalogOption = -1;
         if (prefillName) nameInput.value = prefillName;
 
         form.addEventListener('input', (event) => {
           const field = event.target.closest('.field');
           if (field) clearFieldError(field);
           hideFormError(form);
+          if (event.target === nameInput) renderCatalogSuggestions(nameInput);
+          if (event.target.name === 'target_price') sanitizePriceField(event.target);
         });
+
+        nameInput.addEventListener('focus', () => renderCatalogSuggestions(nameInput));
+        nameInput.addEventListener('blur', () => {
+          window.setTimeout(() => hideCatalogSuggestions(nameInput), 0);
+        });
+        nameInput.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            const next = activeCatalogOption < 0
+              ? 0
+              : Math.min(activeCatalogOption + 1, catalogSuggestions.length - 1);
+            renderCatalogSuggestions(nameInput, next);
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            const previous = activeCatalogOption < 0
+              ? catalogSuggestions.length - 1
+              : Math.max(activeCatalogOption - 1, 0);
+            renderCatalogSuggestions(nameInput, previous);
+          } else if (
+            event.key === 'Enter'
+            && !suggestionList.hidden
+            && activeCatalogOption >= 0
+            && catalogSuggestions[activeCatalogOption]
+          ) {
+            event.preventDefault();
+            selectCatalogSuggestion(
+              catalogSuggestions[activeCatalogOption].market_hash_name,
+              nameInput
+            );
+          } else if (event.key === 'Escape' && !suggestionList.hidden) {
+            event.preventDefault();
+            event.stopPropagation();
+            hideCatalogSuggestions(nameInput);
+          }
+        });
+        suggestionList.addEventListener('mousedown', (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          if (target?.closest('[data-market-hash-name]')) event.preventDefault();
+        });
+        suggestionList.addEventListener('click', (event) => {
+          const target = event.target instanceof Element ? event.target : null;
+          const option = target?.closest('[data-market-hash-name]');
+          if (option) selectCatalogSuggestion(option.dataset.marketHashName, nameInput);
+        });
+        if (prefillName) renderCatalogSuggestions(nameInput);
 
         form.addEventListener('blur', (event) => {
           if (event.target.name !== 'target_price') return;
@@ -1040,7 +1295,8 @@
         const submitButton = dialog.querySelector('button[form="edit-target-form"]');
         if (!form) return;
 
-        form.addEventListener('input', () => {
+        form.addEventListener('input', (event) => {
+          if (event.target.name === 'target_price') sanitizePriceField(event.target);
           clearFieldError(form.querySelector('[data-field="target_price"]'));
           hideFormError(form);
         });
@@ -1835,8 +2091,8 @@
             <h1 class="auth__heading">${isLogin ? 'С возвращением' : 'Создайте аккаунт'}</h1>
             <p class="auth__sub">
               ${isLogin
-                ? 'Войдите, чтобы увидеть свои скины, цели и лучшие цены на площадках.'
-                : 'Одна учётная запись для всех отслеживаемых скинов и уведомлений.'}
+        ? 'Войдите, чтобы увидеть свои скины, цели и лучшие цены на площадках.'
+        : 'Одна учётная запись для всех отслеживаемых скинов и уведомлений.'}
             </p>
 
             <form class="auth__form" id="auth-form" novalidate>
@@ -2008,11 +2264,6 @@
           <div class="stat__head">В трекинге <span class="stat__icon">${icon('dashboard')}</span></div>
           <p class="stat__value" id="stat-total">0</p>
           <p class="stat__hint" id="stat-total-hint">скинов</p>
-        </div>
-        <div class="stat">
-          <div class="stat__head">Средняя цель <span class="stat__icon">${icon('wallet')}</span></div>
-          <p class="stat__value" id="stat-avg">—</p>
-          <p class="stat__hint" id="stat-avg-hint">по всем позициям</p>
         </div>
         <div class="stat is-accent">
           <div class="stat__head">Цель достигнута <span class="stat__icon">${icon('target')}</span></div>
@@ -2217,6 +2468,26 @@
      Загрузка скинов
      ------------------------------------------------------------------------ */
 
+  async function loadCatalog() {
+    const cache = readCatalogCache();
+    if (cache?.fresh) state.catalog = cache.items;
+
+    try {
+      const catalog = await api.popularCatalog();
+      if (!Array.isArray(catalog)) {
+        throw new Error('Сервер вернул некорректный каталог.');
+      }
+      state.catalog = normalizeCatalogItems(catalog);
+      writeCatalogCache(state.catalog);
+    } catch (error) {
+      if (cache?.items.length) state.catalog = cache.items;
+      console.warn('[trackskins] Каталог недоступен, использован локальный список.', error);
+    }
+
+    refreshCatalogSuggestions();
+    refreshDashboard();
+  }
+
   async function loadItems({ silent = false } = {}) {
     if (!silent) {
       state.itemsStatus = 'loading';
@@ -2312,8 +2583,8 @@
       <h2 class="empty__title">Ничего не найдено</h2>
       <p class="empty__text">
         ${query
-          ? `По запросу «${escapeHtml(query)}» нет скинов. Попробуйте изменить запрос или сбросить фильтр.`
-          : 'В этом фильтре пока нет скинов. Сбросьте фильтр, чтобы увидеть все позиции.'}
+        ? `По запросу «${escapeHtml(query)}» нет скинов. Попробуйте изменить запрос или сбросить фильтр.`
+        : 'В этом фильтре пока нет скинов. Сбросьте фильтр, чтобы увидеть все позиции.'}
       </p>
       <button class="btn btn-secondary" type="button" data-action="reset-filters">
         Сбросить фильтры
@@ -2326,8 +2597,18 @@
     const { base, condition } = splitSkinName(item.item_name);
     const target = toNumber(item.target_price);
     const info = getPriceState(item);
-    const tone = toneFor(item.item_name);
     const initials = skinInitials(item.item_name);
+    const catalogItem = state.catalog.find(
+      (entry) => entry.market_hash_name === item.item_name
+    );
+    const imageUrl = catalogItem?.image_url;
+    const rarityKey = String(catalogItem?.rarity ?? '').toLowerCase();
+    const rarityLabel = RARITY_LABELS[rarityKey] || catalogItem?.rarity || '';
+    const categoryLabel = [
+      weaponCategory(catalogItem?.weapon),
+      rarityLabel,
+    ].filter(Boolean).join(', ');
+    const rarityColor = RARITY_COLORS[rarityKey] || '#77808c';
     const isLoading = info.status === 'loading';
 
     const conditionTag = condition
@@ -2385,54 +2666,61 @@
         ? 'Цены на площадках'
         : 'Проверить цены';
 
-    return `<article class="skin-card${info.status === 'ok' && info.hit ? ' is-hit' : ''}" data-item-id="${id}">
-      <div class="skin-card__head">
-        <span class="thumb" style="--tone-a:${tone[0]};--tone-b:${tone[1]}" aria-hidden="true">
-          <span>${escapeHtml(initials)}</span>
-        </span>
-        <div class="skin-card__meta">
+    return `<article class="skin-card${info.status === 'ok' && info.hit ? ' is-hit' : ''}"
+        data-item-id="${id}" style="--rarity-color:${rarityColor}">
+      <div class="skin-card__visual">
+        <div class="skin-card__identity">
+          ${categoryLabel ? `<p class="skin-card__category">${escapeHtml(categoryLabel)}</p>` : ''}
           <h3 class="skin-card__name" title="${escapeHtml(item.item_name)}">${escapeHtml(base)}</h3>
           <div class="skin-card__tags">${conditionTag}${hitTag}</div>
         </div>
+        <div class="skin-card__art${imageUrl ? ' has-image' : ''}">
+          <span class="skin-card__art-fallback">${escapeHtml(initials)}</span>
+          ${imageUrl
+        ? `<img class="skin-card__image" src="${escapeHtml(imageUrl)}" alt="" loading="lazy" decoding="async">`
+        : ''}
+        </div>
       </div>
 
-      <div class="markets">${marketPillsHtml(item.markets)}</div>
-
-      <div class="price-board">
-        <div class="price-cell">
-          <span class="price-cell__label">Цель</span>
-          <div class="price-cell__value">
-            <span class="price-cell__amount">${formatUSD(target)}</span>
+      <div class="skin-card__content">
+        <div class="price-board">
+          <div class="price-cell">
+            <span class="price-cell__label">Цель</span>
+            <div class="price-cell__value">
+              <span class="price-cell__amount">${formatUSD(target)}</span>
+            </div>
+            <span class="price-cell__sub">цель алерта</span>
           </div>
-          <span class="price-cell__sub">цель алерта</span>
+          <div class="price-cell">
+            <span class="price-cell__label">Лучшая цена</span>
+            <div class="price-cell__value">${bestValue}${deltaHtml}</div>
+            <span class="price-cell__sub">${bestSub}</span>
+          </div>
         </div>
-        <div class="price-cell">
-          <span class="price-cell__label">Лучшая цена</span>
-          <div class="price-cell__value">${bestValue}${deltaHtml}</div>
-          <span class="price-cell__sub">${bestSub}</span>
+
+        <div class="markets">${marketPillsHtml(item.markets)}</div>
+
+        <div class="meter${info.status === 'ok' && info.hit ? ' is-hit' : ''}">
+          <span style="width:${meterWidth}%"></span>
         </div>
-      </div>
 
-      <div class="meter${info.status === 'ok' && info.hit ? ' is-hit' : ''}">
-        <span style="width:${meterWidth}%"></span>
-      </div>
+        <p class="skin-card__note ${noteClass}" title="${escapeHtml(noteText)}">
+          ${icon(noteIcon)}<span>${escapeHtml(noteText)}</span>
+        </p>
 
-      <p class="skin-card__note ${noteClass}" title="${escapeHtml(noteText)}">
-        ${icon(noteIcon)}<span>${escapeHtml(noteText)}</span>
-      </p>
-
-      <div class="skin-card__actions">
-        <button class="btn-check" type="button" data-action="open-prices" data-id="${id}" ${isLoading ? 'disabled' : ''}>
-          ${isLoading ? '<span class="spinner"></span>' : icon('tag')}
-          ${checkLabel}
-        </button>
-        <span class="skin-card__spacer"></span>
-        <button class="icon-btn" type="button" data-action="open-markets" data-id="${id}"
-          title="Площадки мониторинга" aria-label="Площадки мониторинга">${icon('tag')}</button>
-        <button class="icon-btn" type="button" data-action="edit-target" data-id="${id}"
-          title="Изменить целевую цену" aria-label="Изменить целевую цену">${icon('pencil')}</button>
-        <button class="icon-btn is-danger" type="button" data-action="delete-item" data-id="${id}"
-          title="Удалить скин" aria-label="Удалить скин">${icon('trash')}</button>
+        <div class="skin-card__actions">
+          <button class="btn-check" type="button" data-action="open-prices" data-id="${id}" ${isLoading ? 'disabled' : ''}>
+            ${isLoading ? '<span class="spinner"></span>' : icon('tag')}
+            ${checkLabel}
+          </button>
+          <span class="skin-card__spacer"></span>
+          <button class="icon-btn" type="button" data-action="open-markets" data-id="${id}"
+            title="Площадки мониторинга" aria-label="Площадки мониторинга">${icon('tag')}</button>
+          <button class="icon-btn" type="button" data-action="edit-target" data-id="${id}"
+            title="Изменить целевую цену" aria-label="Изменить целевую цену">${icon('pencil')}</button>
+          <button class="icon-btn is-danger" type="button" data-action="delete-item" data-id="${id}"
+            title="Удалить скин" aria-label="Удалить скин">${icon('trash')}</button>
+        </div>
       </div>
     </article>`;
   }
@@ -2508,6 +2796,12 @@
     }
 
     grid.innerHTML = items.map(cardHtml).join('');
+    grid.querySelectorAll('.skin-card__image').forEach((image) => {
+      image.addEventListener('error', () => {
+        image.closest('.skin-card__art')?.classList.remove('has-image');
+        image.remove();
+      }, { once: true });
+    });
     grid.setAttribute('aria-busy', 'false');
 
     if (state.gridRendered) grid.classList.add('no-anim');
@@ -2516,11 +2810,6 @@
 
   function renderStats() {
     const total = state.items.length;
-    const targets = state.items.map((item) => toNumber(item.target_price)).filter((price) => price > 0);
-    const average = targets.length
-      ? targets.reduce((sum, price) => sum + price, 0) / targets.length
-      : 0;
-
     let checked = 0;
     let hits = 0;
     state.items.forEach((item) => {
@@ -2536,14 +2825,6 @@
 
     const totalHint = $('#stat-total-hint');
     if (totalHint) totalHint.textContent = plural(total, ['скин', 'скина', 'скинов']);
-
-    const avgNode = $('#stat-avg');
-    if (avgNode) avgNode.textContent = total ? formatUSD(average) : '—';
-
-    const avgHint = $('#stat-avg-hint');
-    if (avgHint) avgHint.textContent = total
-      ? `по ${total} ${plural(total, ['позиции', 'позициям', 'позициям'])}`
-      : 'по всем позициям';
 
     const hitsNode = $('#stat-hits');
     if (hitsNode) hitsNode.textContent = checked ? String(hits) : '—';
@@ -2692,6 +2973,7 @@
   async function boot() {
     initTheme();
     closeDrawer();
+    void loadCatalog();
 
     const token = getToken();
     if (!token) {
@@ -2750,6 +3032,7 @@
         const input = $('#add-item-name');
         if (input instanceof HTMLInputElement) {
           input.value = element.dataset.name || '';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
           input.focus();
           input.setSelectionRange(input.value.length, input.value.length);
         }
