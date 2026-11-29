@@ -1064,6 +1064,13 @@ textarea.input {
   min-height: 300px;
 }
 
+.skin-card--showcase {
+  width: min(390px, 100%);
+  flex: none;
+  pointer-events: none;
+  animation: none;
+}
+
 .alert-card {
   position: relative;
   width: min(388px, 100%);
@@ -1801,6 +1808,10 @@ textarea.input {
   background: var(--topbar-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+}
+
+.topbar--menu-only {
+  display: none;
 }
 
 .menu-btn {
@@ -3605,6 +3616,10 @@ a.price-row:hover {
   .topbar {
     height: 60px;
   }
+
+  .topbar--menu-only {
+    display: flex;
+  }
 }
 
 @media (max-width: 760px) {
@@ -4172,6 +4187,8 @@ input[type='search']::-webkit-search-cancel-button {
 
 .hero__visual {
   position: relative;
+  display: flex;
+  justify-content: center;
   min-width: 0;
 }
 

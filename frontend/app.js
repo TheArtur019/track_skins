@@ -1,14 +1,9 @@
-/* =============================================================================
-   trackskins — SPA без сборки.
-   API: FastAPI из этого же репозитория (см. src/main.py).
-   ========================================================================== */
+// trackskins — SPA без сборки; API: FastAPI из src/main.py.
 
 (() => {
   'use strict';
 
-  /* ---------------------------------------------------------------------------
-     Константы
-     ------------------------------------------------------------------------ */
+  // Константы
 
   const STORAGE_KEYS = {
     token: 'trackskins.token',
@@ -22,6 +17,12 @@
     lis_skins: { label: 'Lis-Skins', short: 'LS', logo: 'assets/lis-skins.png', color: '#ff6a00', host: 'lis-skins.com' },
   };
   const MARKET_ORDER = ['steam', 'csfloat', 'lis_skins'];
+  const SHOWCASE_ITEM = {
+    item_id: 0,
+    item_name: 'AK-47 | Redline (Field-Tested)',
+    target_price: 40,
+    markets: MARKET_ORDER,
+  };
 
   const PRICE_TTL = 90 * 1000;
   const TELEGRAM_LINK_TTL = 5 * 60 * 1000;
@@ -94,9 +95,7 @@
     503: 'Сервер временно недоступен.',
   };
 
-  /* ---------------------------------------------------------------------------
-     Вспомогательные функции
-     ------------------------------------------------------------------------ */
+  // Вспомогательные функции
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -347,9 +346,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  /* ---------------------------------------------------------------------------
-     API
-     ------------------------------------------------------------------------ */
+  // API
 
   class ApiError extends Error {
     constructor(message, status = 0, payload = null) {
@@ -494,9 +491,7 @@
       request(`/items/${id}/markets`, { method: 'PATCH', body: { markets } }),
   };
 
-  /* ---------------------------------------------------------------------------
-     Состояние
-     ------------------------------------------------------------------------ */
+  // Состояние
 
   const state = {
     view: 'boot',
@@ -525,9 +520,7 @@
     return state.items.find((item) => Number(item.item_id) === Number(id)) || null;
   }
 
-  /* ---------------------------------------------------------------------------
-     Цены: состояние и разметка
-     ------------------------------------------------------------------------ */
+  // Цены: состояние и разметка
 
   function getPriceState(item) {
     const cache = state.prices.get(Number(item.item_id));
@@ -736,9 +729,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Тосты
-     ------------------------------------------------------------------------ */
+  // Тосты
 
   function toast(title, text = '', type = 'info') {
     const root = $('#toast-root');
@@ -766,9 +757,7 @@
     window.setTimeout(remove, type === 'error' ? 6000 : 4500);
   }
 
-  /* ---------------------------------------------------------------------------
-     Модальные окна
-     ------------------------------------------------------------------------ */
+  // Модальные окна
 
   function closeModal({ restoreFocus = true } = {}) {
     const root = $('#modal-root');
@@ -872,9 +861,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Формы: ошибки и состояния
-     ------------------------------------------------------------------------ */
+  // Формы: ошибки и состояния
 
   function clearFieldError(field) {
     if (!field) return;
@@ -941,9 +928,7 @@
     return $$('input[name="markets"]:checked', form).map((input) => input.value);
   }
 
-  /* ---------------------------------------------------------------------------
-     Модалка: добавить скин
-     ------------------------------------------------------------------------ */
+  // Модалка: добавить скин
 
   function marketChoiceHtml(selected = MARKET_ORDER) {
     return MARKET_ORDER.map((source) => {
@@ -1212,9 +1197,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Модалка: цены
-     ------------------------------------------------------------------------ */
+  // Модалка: цены
 
   function openPricesModal(id) {
     const item = findItem(id);
@@ -1257,9 +1240,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Модалка: изменить цель
-     ------------------------------------------------------------------------ */
+  // Модалка: изменить цель
 
   function openEditTargetModal(id, { returnToPrices = false } = {}) {
     const item = findItem(id);
@@ -1336,9 +1317,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Модалка: площадки
-     ------------------------------------------------------------------------ */
+  // Модалка: площадки
 
   function openMarketsModal(id, { returnToPrices = false } = {}) {
     const item = findItem(id);
@@ -1402,9 +1381,7 @@
     });
   }
 
-  /* ---------------------------------------------------------------------------
-     Модалка: удаление
-     ------------------------------------------------------------------------ */
+  // Модалка: удаление
 
   function openDeleteModal(id) {
     const item = findItem(id);
@@ -1446,9 +1423,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Telegram
-     ------------------------------------------------------------------------ */
+  // Telegram
 
   function telegramBodyHtml(mode, link = '', message = '') {
     if (mode === 'loading') {
@@ -1636,15 +1611,7 @@
     else toast('Не удалось скопировать', 'Выделите ссылку вручную.', 'error');
   }
 
-  /* ---------------------------------------------------------------------------
-     Главная страница
-     ------------------------------------------------------------------------ */
-
-  const LANDING_QUOTES = [
-    { label: 'Steam', price: '$38.20', delta: '−2.1%', tone: 'var(--chart-3)' },
-    { label: 'CSFloat', price: '$34.90', delta: '−7.8%', tone: 'var(--chart-2)', best: true },
-    { label: 'Lis-Skins', price: '$36.40', delta: '−4.6%', tone: 'var(--chart-4)' },
-  ];
+  // Главная страница
 
   const LANDING_FEATURES = [
     {
@@ -1705,51 +1672,8 @@
     },
   ];
 
-  function landingRadarHtml() {
-    const rows = LANDING_QUOTES.map((quote) => `
-      <li class="radar-row${quote.best ? ' is-best' : ''}">
-        <span class="radar-row__dot" style="--market-color:${quote.tone}" aria-hidden="true"></span>
-        <span class="radar-row__name">${quote.label}</span>
-        ${quote.best ? '<span class="radar-row__flag">лучшая</span>' : ''}
-        <span class="radar-row__price">${quote.price}</span>
-        <span class="radar-row__delta">${quote.delta}</span>
-      </li>`).join('');
-
-    return `
-      <div class="radar-card">
-        <div class="radar-card__head">
-          <div class="radar-skin">
-            <span class="radar-skin__thumb" aria-hidden="true">AWP</span>
-            <div class="radar-skin__meta">
-              <p class="radar-skin__name">AWP | Asiimov</p>
-              <p class="radar-skin__sub">Field-Tested · 3 площадки</p>
-            </div>
-          </div>
-          <span class="live-chip"><i aria-hidden="true"></i> LIVE</span>
-        </div>
-
-        <div class="radar-chart" aria-hidden="true">
-          <svg viewBox="0 0 320 84" preserveAspectRatio="none" focusable="false">
-            <path class="radar-chart__area"
-              d="M0 24 40 30 80 21 120 36 160 31 200 45 240 41 280 57 320 63 320 84 0 84Z"/>
-            <path class="radar-chart__line"
-              d="M0 24 40 30 80 21 120 36 160 31 200 45 240 41 280 57 320 63"/>
-            <line class="radar-chart__target" x1="0" y1="53" x2="320" y2="53"/>
-            <circle class="radar-chart__dot" cx="320" cy="63" r="3.2"/>
-          </svg>
-          <div class="radar-chart__axis">
-            <span>7 дней назад</span>
-            <span>цель $35.00</span>
-            <span>сегодня</span>
-          </div>
-        </div>
-
-        <ul class="radar-rows" aria-label="Цены площадок">
-          ${rows}
-        </ul>
-
-        <p class="radar-card__foot">${icon('check')} Цель достигнута — уведомление ушло в Telegram</p>
-      </div>`;
+  function showcaseCardHtml() {
+    return cardHtml(SHOWCASE_ITEM, { showcase: true });
   }
 
   function landingTemplate() {
@@ -1762,7 +1686,6 @@
             <a class="logo" href="#" data-action="nav-landing" aria-label="trackskins — на главную">
               <span class="logo-mark" aria-hidden="true"></span>
               <span class="logo-word">track<em>skins</em></span>
-              <span class="brand-badge">CS2</span>
             </a>
 
             <nav class="landing__nav" aria-label="Разделы главной">
@@ -1786,7 +1709,6 @@
         <main class="landing__main">
           <section class="landing-hero">
             <div class="hero__copy">
-              <p class="eyebrow"><span class="eyebrow__dot"></span> CS2 PRICE RADAR</p>
               <h1 class="hero__title">Скины дешевеют.<br><em>Вы узнаете первыми.</em></h1>
               <p class="hero__lead">
                 trackskins собирает цены Steam, CSFloat и Lis-Skins в одном радаре. Добавьте скин,
@@ -1808,7 +1730,7 @@
               </ul>
             </div>
 
-            <div class="hero__visual">${landingRadarHtml()}</div>
+            <div class="hero__visual">${showcaseCardHtml()}</div>
           </section>
 
           <section class="landing-strip" aria-label="Коротко о сервисе">
@@ -1950,9 +1872,7 @@
     syncThemeControls();
   }
 
-  /* ---------------------------------------------------------------------------
-     Авторизация
-     ------------------------------------------------------------------------ */
+  // Авторизация
 
   function handleSessionExpired() {
     clearToken();
@@ -1975,40 +1895,6 @@
     }
   }
 
-  function authAlertCardHtml() {
-    return `
-      <div class="alert-card" aria-hidden="true">
-        <div class="alert-card__top">
-          <span class="alert-thumb"><span>AWP</span></span>
-          <div>
-            <p class="alert-card__name">AWP | Asiimov</p>
-            <p class="alert-card__sub">Field-Tested · цель отслеживается</p>
-          </div>
-          <span class="alert-card__bell">${icon('bell')}</span>
-        </div>
-        <div class="alert-card__prices">
-          <div>
-            <p class="alert-label">Ваша цель</p>
-            <p class="alert-target">$40.00</p>
-          </div>
-          <div class="alert-best">
-            <p class="alert-label">Лучшая цена</p>
-            <p class="alert-best__value">$36.90</p>
-            <span class="alert-delta">↓ 7.8%</span>
-          </div>
-        </div>
-        <div class="alert-meter"><span></span></div>
-        <div class="alert-markets">
-          <div class="alert-market"><i class="alert-market__dot"></i>Steam<span class="alert-market__price">$38.20</span></div>
-          <div class="alert-market is-best"><i class="alert-market__dot"></i>CSFloat<span class="alert-market__price">$36.90</span></div>
-          <div class="alert-market"><i class="alert-market__dot"></i>Lis-Skins<span class="alert-market__price">$37.40</span></div>
-        </div>
-        <div class="alert-card__foot">${icon('check')} Цель достигнута · уведомление отправлено</div>
-      </div>
-      <span class="float-chip float-chip--a">${icon('trend-down')} ниже цели на 7.8%</span>
-      <span class="float-chip float-chip--b">${icon('send')} алерт в Telegram</span>`;
-  }
-
   function authTemplate() {
     const isLogin = state.authMode === 'login';
     const nextTheme = state.theme === 'dark' ? 'light' : 'dark';
@@ -2026,11 +1912,9 @@
               <span class="logo-mark" aria-hidden="true"></span>
               <span class="logo-word">track<em>skins</em></span>
             </span>
-            <span class="radar-tag">CS2 PRICE RADAR</span>
           </div>
 
           <div class="auth__hero">
-            <span class="auth__eyebrow">мониторинг цен</span>
             <h1 class="auth__title">Скины дешевеют.<br><em>Вы узнаете первыми.</em></h1>
             <p class="auth__lead">
               Steam, CSFloat и Lis-Skins в одном трекере. Задайте целевую цену — пришлём
@@ -2038,7 +1922,7 @@
             </p>
 
             <div class="auth__visual">
-              ${authAlertCardHtml()}
+              ${showcaseCardHtml()}
             </div>
           </div>
 
@@ -2057,7 +1941,6 @@
                 <p class="auth-metric__label">мгновенные уведомления</p>
               </div>
             </div>
-            <p class="brand-note">${icon('shield')} Без спама и скрытых платежей</p>
           </div>
         </aside>
 
@@ -2072,7 +1955,6 @@
                 <span class="logo-mark" aria-hidden="true"></span>
                 <span class="logo-word">track<em>skins</em></span>
               </span>
-              <span class="radar-tag">CS2 PRICE RADAR</span>
             </div>
 
             <div class="auth__box-head">
@@ -2253,9 +2135,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Каркас дашборда
-     ------------------------------------------------------------------------ */
+  // Каркас дашборда
 
   function statsTemplate() {
     return `
@@ -2290,7 +2170,6 @@
             <a class="logo" href="#" data-action="nav-top" aria-label="trackskins — на главную">
               <span class="logo-mark" aria-hidden="true"></span>
               <span class="logo-word">track<em>skins</em></span>
-              <span class="brand-badge">CS2</span>
             </a>
             <button class="icon-btn sidebar__close" type="button" data-action="close-sidebar" aria-label="Закрыть меню">
               ${icon('x')}
@@ -2302,10 +2181,6 @@
             <button class="nav__item is-active" type="button" data-action="nav-top">
               ${icon('dashboard')} Мои скины
               <span class="nav__badge" id="nav-count">0</span>
-            </button>
-            <button class="nav__item" type="button" data-action="open-telegram">
-              ${icon('send')} Telegram-бот
-              <span class="nav__dot" aria-hidden="true"></span>
             </button>
           </nav>
 
@@ -2336,24 +2211,15 @@
         </aside>
 
         <div class="main">
-          <header class="topbar">
+          <header class="topbar topbar--menu-only">
             <button class="icon-btn menu-btn" type="button" data-action="toggle-sidebar" aria-label="Открыть меню">
               ${icon('menu')}
             </button>
-            <div class="topbar__crumb">
-              <span class="muted">Кабинет</span>
-              <span class="crumb-sep">/</span>
-              <span>Мои скины</span>
-            </div>
-            <div class="topbar__actions">
-              <span class="monitor-chip">мониторинг активен</span>
-            </div>
           </header>
 
           <main class="content">
             <div class="page-head">
               <div>
-                <p class="eyebrow"><span class="eyebrow__dot"></span> Обзор</p>
                 <h1 class="page-title">Мои скины</h1>
                 <p class="page-sub" id="page-sub">Загрузка…</p>
               </div>
@@ -2464,9 +2330,7 @@
     if (telegramCard) telegramCard.innerHTML = telegramCardHtml();
   }
 
-  /* ---------------------------------------------------------------------------
-     Загрузка скинов
-     ------------------------------------------------------------------------ */
+  // Загрузка скинов
 
   async function loadCatalog() {
     const cache = readCatalogCache();
@@ -2486,6 +2350,7 @@
 
     refreshCatalogSuggestions();
     refreshDashboard();
+    refreshShowcaseCard();
   }
 
   async function loadItems({ silent = false } = {}) {
@@ -2533,9 +2398,7 @@
     await loadItems();
   }
 
-  /* ---------------------------------------------------------------------------
-     Рендер сетки и статистики
-     ------------------------------------------------------------------------ */
+  // Рендер сетки и статистики
 
   function skeletonCardHtml() {
     return `<div class="skeleton-card" aria-hidden="true">
@@ -2592,20 +2455,29 @@
     </div>`;
   }
 
-  function cardHtml(item) {
+  function cardHtml(item, { showcase = false } = {}) {
     const id = Number(item.item_id);
     const { base, condition } = splitSkinName(item.item_name);
     const target = toNumber(item.target_price);
-    const info = getPriceState(item);
+    const showcasePrice = 36.9;
+    const info = showcase
+      ? {
+          status: 'ok',
+          best: { source: 'csfloat' },
+          bestPrice: showcasePrice,
+          delta: ((showcasePrice - target) / target) * 100,
+          hit: showcasePrice <= target,
+        }
+      : getPriceState(item);
     const initials = skinInitials(item.item_name);
     const catalogItem = state.catalog.find(
       (entry) => entry.market_hash_name === item.item_name
     );
     const imageUrl = catalogItem?.image_url;
-    const rarityKey = String(catalogItem?.rarity ?? '').toLowerCase();
+    const rarityKey = String(catalogItem?.rarity ?? (showcase ? 'classified' : '')).toLowerCase();
     const rarityLabel = RARITY_LABELS[rarityKey] || catalogItem?.rarity || '';
     const categoryLabel = [
-      weaponCategory(catalogItem?.weapon),
+      weaponCategory(catalogItem?.weapon ?? (showcase ? 'AK-47' : null)),
       rarityLabel,
     ].filter(Boolean).join(', ');
     const rarityColor = RARITY_COLORS[rarityKey] || '#77808c';
@@ -2627,7 +2499,10 @@
       bestSub = 'проверяем…';
     } else if (info.status === 'ok') {
       bestValue = `<span class="price-cell__amount is-good">${formatUSD(info.bestPrice)}</span>`;
-      bestSub = `${escapeHtml(MARKETS[info.best.source]?.label || info.best.source)} · ${formatClock(new Date(info.at || Date.now()))}`;
+      const marketLabel = escapeHtml(MARKETS[info.best.source]?.label || info.best.source);
+      bestSub = showcase
+        ? `${marketLabel} · пример`
+        : `${marketLabel} · ${formatClock(new Date(info.at || Date.now()))}`;
       const deltaClass = info.delta > 0 ? 'delta--bad' : 'delta--good';
       deltaHtml = `<span class="delta ${deltaClass}">${info.delta > 0 ? '+' : '−'}${Math.abs(info.delta).toFixed(1)}%</span>`;
     } else if (info.status === 'error') {
@@ -2665,9 +2540,30 @@
       : info.status === 'ok'
         ? 'Цены на площадках'
         : 'Проверить цены';
+    const actionsHtml = showcase
+      ? `<div class="skin-card__actions" aria-hidden="true">
+          <span class="btn-check">${icon('tag')}${checkLabel}</span>
+          <span class="skin-card__spacer"></span>
+          <span class="icon-btn">${icon('tag')}</span>
+          <span class="icon-btn">${icon('pencil')}</span>
+          <span class="icon-btn is-danger">${icon('trash')}</span>
+        </div>`
+      : `<div class="skin-card__actions">
+          <button class="btn-check" type="button" data-action="open-prices" data-id="${id}" ${isLoading ? 'disabled' : ''}>
+            ${isLoading ? '<span class="spinner"></span>' : icon('tag')}
+            ${checkLabel}
+          </button>
+          <span class="skin-card__spacer"></span>
+          <button class="icon-btn" type="button" data-action="open-markets" data-id="${id}"
+            title="Площадки мониторинга" aria-label="Площадки мониторинга">${icon('tag')}</button>
+          <button class="icon-btn" type="button" data-action="edit-target" data-id="${id}"
+            title="Изменить целевую цену" aria-label="Изменить целевую цену">${icon('pencil')}</button>
+          <button class="icon-btn is-danger" type="button" data-action="delete-item" data-id="${id}"
+            title="Удалить скин" aria-label="Удалить скин">${icon('trash')}</button>
+        </div>`;
+    const cardClass = `skin-card${showcase ? ' skin-card--showcase' : ''}${info.status === 'ok' && info.hit ? ' is-hit' : ''}`;
 
-    return `<article class="skin-card${info.status === 'ok' && info.hit ? ' is-hit' : ''}"
-        data-item-id="${id}" style="--rarity-color:${rarityColor}">
+    return `<article class="${cardClass}"${showcase ? '' : ` data-item-id="${id}"`} style="--rarity-color:${rarityColor}">
       <div class="skin-card__visual">
         <div class="skin-card__identity">
           ${categoryLabel ? `<p class="skin-card__category">${escapeHtml(categoryLabel)}</p>` : ''}
@@ -2708,21 +2604,14 @@
           ${icon(noteIcon)}<span>${escapeHtml(noteText)}</span>
         </p>
 
-        <div class="skin-card__actions">
-          <button class="btn-check" type="button" data-action="open-prices" data-id="${id}" ${isLoading ? 'disabled' : ''}>
-            ${isLoading ? '<span class="spinner"></span>' : icon('tag')}
-            ${checkLabel}
-          </button>
-          <span class="skin-card__spacer"></span>
-          <button class="icon-btn" type="button" data-action="open-markets" data-id="${id}"
-            title="Площадки мониторинга" aria-label="Площадки мониторинга">${icon('tag')}</button>
-          <button class="icon-btn" type="button" data-action="edit-target" data-id="${id}"
-            title="Изменить целевую цену" aria-label="Изменить целевую цену">${icon('pencil')}</button>
-          <button class="icon-btn is-danger" type="button" data-action="delete-item" data-id="${id}"
-            title="Удалить скин" aria-label="Удалить скин">${icon('trash')}</button>
-        </div>
+        ${actionsHtml}
       </div>
     </article>`;
+  }
+
+  function refreshShowcaseCard() {
+    const card = $('.skin-card--showcase');
+    if (card) card.outerHTML = showcaseCardHtml();
   }
 
   function sortItems(items) {
@@ -2795,7 +2684,7 @@
       return;
     }
 
-    grid.innerHTML = items.map(cardHtml).join('');
+    grid.innerHTML = items.map((item) => cardHtml(item)).join('');
     grid.querySelectorAll('.skin-card__image').forEach((image) => {
       image.addEventListener('error', () => {
         image.closest('.skin-card__art')?.classList.remove('has-image');
@@ -2888,9 +2777,7 @@
     renderGrid();
   }
 
-  /* ---------------------------------------------------------------------------
-     Тема
-     ------------------------------------------------------------------------ */
+  // Тема
 
   function syncThemeControls() {
     $$('[data-action="set-theme"]').forEach((button) => {
@@ -2926,9 +2813,7 @@
     applyTheme(theme);
   }
 
-  /* ---------------------------------------------------------------------------
-     Логин / логаут / загрузка
-     ------------------------------------------------------------------------ */
+  // Логин / логаут / загрузка
 
   function closeDrawer() {
     document.body.classList.remove('drawer-open');
@@ -2997,9 +2882,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Обработчики действий
-     ------------------------------------------------------------------------ */
+  // Обработчики действий
 
   async function handleAction(action, element) {
     const id = Number(element.dataset.id || 0);
@@ -3175,9 +3058,7 @@
     }
   }
 
-  /* ---------------------------------------------------------------------------
-     Глобальные события
-     ------------------------------------------------------------------------ */
+  // Глобальные события
 
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
@@ -3226,9 +3107,7 @@
     }
   });
 
-  /* ---------------------------------------------------------------------------
-     Старт
-     ------------------------------------------------------------------------ */
+  // Старт
 
   boot();
 })();
