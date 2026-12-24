@@ -1,5 +1,14 @@
 # trackskins
 
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2-D71F00?style=for-the-badge)](https://www.sqlalchemy.org/)
+[![Alembic](https://img.shields.io/badge/Alembic-migrations-6BA539?style=for-the-badge)](https://alembic.sqlalchemy.org/)
+[![aiogram](https://img.shields.io/badge/aiogram-3-2AABEE?style=for-the-badge&logo=telegram&logoColor=white)](https://docs.aiogram.dev/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![pytest](https://img.shields.io/badge/pytest-tested-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+
 Сервис отслеживания цен на скины CS2. Пользователь добавляет предмет, указывает желаемую цену и площадки, а сервис периодически проверяет цены на Steam, CSFloat и Lis-Skins. Когда цена опускается до целевой, в Telegram приходит уведомление с ссылкой на покупку.
 
 Проект состоит из FastAPI-бэкенда, встроенного SPA-фронтенда (vibecoded) без сборки и Telegram-бота на aiogram.
