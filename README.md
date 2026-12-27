@@ -70,10 +70,16 @@ Copy-Item .env.example .env
 - `TG_BOT_TOKEN` — токен бота от [@BotFather](https://t.me/BotFather), можно оставить пустым;
 - `TG_BOT_USERNAME` — username бота без `@`, нужен для привязки Telegram.
 
-Запуск:
+Запуск через Docker Compose:
 
 ```bash
 docker compose up --build
+```
+
+Либо скриптом `run.sh` (macOS и Linux) — он проверит Docker, создаст `.env` со случайными паролями, если файла ещё нет, и запустит тот же Docker Compose:
+
+```bash
+./run.sh
 ```
 
 При старте контейнер приложения автоматически применяет миграции Alembic (`MIGRATE=1`).
@@ -98,20 +104,25 @@ docker compose down -v
 
 ## Локальный запуск
 
-### Вариант 1. Демо-режим на SQLite
+### Вариант 1. Через Docker (macOS и Linux)
 
-Скрипт `run.sh` создаёт `.venv`, устанавливает зависимости и запускает приложение на SQLite, если файла `.env` нет. Подходит для Linux, macOS и WSL.
-
-```bash
-bash run.sh
-```
-
-Дополнительные режимы:
+Скрипт `run.sh` проверяет наличие Docker и Docker Compose, при отсутствии `.env` создаёт его со случайными `POSTGRES_PASSWORD` и `SECRET_KEY` и запускает `docker compose up --build`.
 
 ```bash
-MIGRATE=1 bash run.sh   # применить миграции PostgreSQL перед стартом
-PORT=9000 bash run.sh   # запустить на другом порту
+./run.sh
 ```
+
+Дополнительные команды:
+
+```bash
+PORT=9000 ./run.sh       # запустить на другом порту
+./run.sh up -d           # запустить в фоне
+./run.sh logs -f app     # смотреть логи приложения
+./run.sh down            # остановить контейнеры
+./run.sh down -v         # остановить и удалить данные PostgreSQL
+```
+
+На Linux для доступа к Docker без `sudo` пользователь должен входить в группу `docker`.
 
 ### Вариант 2. Вручную с PostgreSQL
 
@@ -136,7 +147,7 @@ alembic upgrade head
 uvicorn src.main:app --reload
 ```
 
-Для SQLite вручную потребуется установить `aiosqlite` и создать таблицы через `Base.metadata.create_all` — проще воспользоваться `run.sh` или Docker.
+Для SQLite вручную потребуется установить `aiosqlite` и создать таблицы через `Base.metadata.create_all` — проще воспользоваться Docker.
 
 Фронтенд отдельно собирать не нужно: FastAPI раздаёт файлы из `frontend/` по адресу `/app/`.
 
